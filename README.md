@@ -1,2 +1,3 @@
 # shogi-js-test
-[WIP] TypeScript library for shogi
+
+[WIP] Shogi library in TypeScript
