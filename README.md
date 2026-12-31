@@ -56,7 +56,11 @@ pnpm exec nx check
 ```
 
 `check` runs format check, typecheck, lint, export check (knip),
-and the formal test suite in `test/`. Mutation testing is periodic:
+a `dist/` freshness check, and the formal test suite in `test/`.
+The transpile result in `dist/` (ESM JavaScript plus type
+declarations) is committed, so consumers can pin a commit and load
+`dist/index.js` directly; rebuild it with `pnpm exec nx build`
+after changing `src/`. Mutation testing is periodic:
 `pnpm exec nx test-mutation`. The perft benchmark
 `pnpm exec nx bench` checkpoints after every case and resumes from
 `bench/checkpoint.json`.

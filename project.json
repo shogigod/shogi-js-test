@@ -3,7 +3,7 @@
   "name": "shogi-js-test",
   "targets": {
     "check": {
-      "dependsOn": ["check-format", "typecheck", "lint", "check-exports", "test"]
+      "dependsOn": ["check-format", "typecheck", "lint", "check-exports", "check-dist", "test"]
     },
     "check-exports": {
       "executor": "nx:run-commands",
@@ -14,13 +14,13 @@
     "check-format": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "oxfmt --check \"{src,test,bench}/**/*.ts\" \"*.config.ts\" package.json project.json nx.json knip.json oxlint.json tsconfig.json tsconfig.stryker.json .oxfmtrc.json pnpm-workspace.yaml"
+        "command": "oxfmt --check \"{src,test,bench}/**/*.ts\" \"scripts/**/*.mjs\" \"*.config.ts\" package.json project.json nx.json knip.json oxlint.json tsconfig.json tsconfig.build.json tsconfig.stryker.json .oxfmtrc.json pnpm-workspace.yaml"
       }
     },
     "format": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "oxfmt --write \"{src,test,bench}/**/*.ts\" \"*.config.ts\" package.json project.json nx.json knip.json oxlint.json tsconfig.json tsconfig.stryker.json .oxfmtrc.json pnpm-workspace.yaml"
+        "command": "oxfmt --write \"{src,test,bench}/**/*.ts\" \"scripts/**/*.mjs\" \"*.config.ts\" package.json project.json nx.json knip.json oxlint.json tsconfig.json tsconfig.build.json tsconfig.stryker.json .oxfmtrc.json pnpm-workspace.yaml"
       }
     },
     "lint": {
@@ -69,6 +69,18 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node bench/perft.ts --checkpoint bench/checkpoint.json"
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node scripts/build.mjs dist"
+      }
+    },
+    "check-dist": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node scripts/build.mjs .dist-check && diff -r dist .dist-check; status=$?; rm -rf .dist-check; exit $status"
       }
     }
   }

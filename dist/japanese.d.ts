@@ -1,0 +1,10 @@
+import type { BaseKind, PieceKind } from "./types.js";
+export declare const KANJI_NAMES: Record<PieceKind, string>;
+export declare function kindOfKanji(name: string): PieceKind | undefined;
+export declare const KANJI_DIGITS = "\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03\u516B\u4E5D";
+export declare const FULLWIDTH_DIGITS = "\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16\uFF17\uFF18\uFF19";
+export declare function rankKanji(rank: number): string;
+export declare function fileFullwidth(file: number): string;
+export declare function parseKanjiCount(text: string): number;
+export declare function kanjiCount(count: number): string;
+export declare const HAND_KANJI_ORDER: Exclude<BaseKind, "K">[];

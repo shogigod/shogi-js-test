@@ -4,3 +4,4 @@ reports/
 *.tsbuildinfo
 .stryker-tmp/
 bench/checkpoint.json
+.dist-check/
