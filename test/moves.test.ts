@@ -63,6 +63,36 @@ describe("legal moves", () => {
   });
 });
 
+describe("check detection by piece movement", () => {
+  it("knight checks from two ranks ahead, not one", () => {
+    expect(isInCheck(parseSfen("4k4/9/9/9/9/9/5n3/9/4K4 b - 1"), "sente")).toBe(true);
+    expect(isInCheck(parseSfen("4k4/9/9/9/9/9/9/5n3/4K4 b - 1"), "sente")).toBe(false);
+  });
+
+  it("lance check is blocked by an intervening piece", () => {
+    expect(isInCheck(parseSfen("4l4/9/9/9/9/9/9/9/4K4 b - 1"), "sente")).toBe(true);
+    expect(isInCheck(parseSfen("4l4/9/9/9/4P4/9/9/9/4K4 b - 1"), "sente")).toBe(false);
+  });
+
+  it("silver does not attack sideways, but attacks diagonally forward", () => {
+    expect(isInCheck(parseSfen("4kS3/9/9/9/9/9/9/9/9 w - 1"), "gote")).toBe(false);
+    expect(isInCheck(parseSfen("4k4/5S3/9/9/9/9/9/9/9 w - 1"), "gote")).toBe(true);
+  });
+
+  it("promoted bishop gains the orthogonal step a bishop lacks", () => {
+    expect(isInCheck(parseSfen("4kB3/9/9/9/9/9/9/9/9 w - 1"), "gote")).toBe(false);
+    expect(isInCheck(parseSfen("4k+B3/9/9/9/9/9/9/9/9 w - 1"), "gote")).toBe(true);
+  });
+
+  it("legalMoves and perft leave the position exactly unchanged", () => {
+    const pos = parseSfen("4k4/9/9/9/4p4/9/9/9/4RK3 b P 1");
+    const snapshot = structuredClone(pos);
+    legalMoves(pos);
+    perft(pos, 2);
+    expect(pos).toEqual(snapshot);
+  });
+});
+
 describe("judgement", () => {
   it("checkmate: gold and silver cover every escape", () => {
     const pos = parseSfen("8k/7G1/7S1/9/9/9/9/9/K8 w - 1");
