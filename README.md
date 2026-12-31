@@ -10,8 +10,11 @@
   allows mate next move), and tsumero (mate threatens next move
   unless defended, but the position is not hisshi).
 - Game-level rules: fourfold repetition with perpetual-check loss,
-  impasse positions, and 27-point entering-king declaration
-  eligibility.
+  impasse positions and agreed-impasse adjudication (24-point rule,
+  plus the 27-point variant with its 27-27 organizer choice), and
+  entering-king declaration checks: the 27-point rule (sente 28,
+  gote 27) and the official declaration (31+ points wins, 24-30
+  draws, below 500 moves, any unmet condition loses).
 - Standard handicap presets, from lance to ten-piece.
 - Record format conversion between KIF, KI2, CSA (V2.2), SFEN
   (positions), and USI (moves and position commands), through a
@@ -22,7 +25,11 @@
   semantics (`variationGames`). KIF bytes are decoded as UTF-8,
   falling back to Shift_JIS, and can be encoded back to Shift_JIS.
   All fourteen CSA V2.2 termination tokens are classified by
-  `csaTermination`.
+  `csaTermination`. Canonical CSA header keys (`$EVENT`, `$SITE`,
+  `$START_TIME`, `$END_TIME`, `$TIME_LIMIT`, `$OPENING`, plus
+  `N+`/`N-` names) map to a typed view via `csaMetadata`, with
+  unknown keys preserved in `extra`; `$TIME_LIMIT` and date-time
+  values parse strictly.
 
 ## Usage
 
@@ -62,10 +69,8 @@ The following are not yet defined and must not be assumed:
 - Nested KIF variations (a branch inside a branch), the original
   position of `#` lines within a record (re-emitted at the top),
   and Shift_JIS characters outside the platform decoder's map.
-- CSA metadata semantics beyond preservation as written.
-- Impasse adjudication beyond position detection (point comparison
-  and declaration procedure), the 24/31-point declaration variant,
-  mutual perpetual check, and non-standard handicaps.
+- CSA metadata semantics beyond the canonical keys above.
+- Mutual perpetual check and non-standard handicaps.
 - Performance targets for move generation.
 
 ## License

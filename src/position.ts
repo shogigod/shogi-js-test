@@ -100,8 +100,14 @@ function applyDrop(next: Position, move: Extract<Move, { kind: "drop" }>): void 
 }
 
 // Apply a move, returning the next position; input is untouched.
+// Piece objects are never mutated, so the board copy is shallow.
 export function applyMove(pos: Position, move: Move): Position {
-  const next = clonePosition(pos);
+  const next: Position = {
+    board: pos.board.slice(),
+    hands: { sente: { ...pos.hands.sente }, gote: { ...pos.hands.gote } },
+    turn: pos.turn,
+    moveNumber: pos.moveNumber,
+  };
   if (move.kind === "move") {
     applyBoardMove(next, move);
   } else {

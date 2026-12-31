@@ -10,6 +10,7 @@ export * from "./rules.ts";
 export * from "./sfen.ts";
 export * from "./usi.ts";
 export * from "./csa.ts";
+export * from "./csa-metadata.ts";
 export * from "./csa-termination.ts";
 export * from "./shift-jis.ts";
 export * from "./kif.ts";
