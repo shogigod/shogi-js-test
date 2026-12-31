@@ -12,6 +12,7 @@ import {
   formatKifGame,
   formatSfen,
   handicapPosition,
+  handicapRemovedPoints,
   impasseOutcome,
   impassePoints,
   isCsaMetadataKey,
@@ -44,6 +45,22 @@ describe("handicap presets", () => {
   it.each(cases)("%s matches the standard position", (name, sfen) => {
     expect(formatSfen(handicapPosition(name))).toBe(sfen);
   });
+
+  // Removed-piece impasse points: big pieces 5, small pieces 1.
+  const removed: [HandicapName, number][] = [
+    ["lance", 1],
+    ["bishop", 5],
+    ["rook", 5],
+    ["rook-lance", 6],
+    ["two-piece", 10],
+    ["four-piece", 12],
+    ["six-piece", 14],
+    ["eight-piece", 16],
+    ["ten-piece", 18],
+  ];
+  it.each(removed)("%s removed pieces count %i impasse points", (name, points) => {
+    expect(handicapRemovedPoints(name)).toBe(points);
+  });
 });
 
 describe("repetition", () => {
@@ -52,7 +69,11 @@ describe("repetition", () => {
     const game = parseUsiGame(
       `position sfen 4k4/9/9/9/9/9/9/9/4K4 b - 1 moves ${cycle} ${cycle} ${cycle}`,
     );
-    expect(repetitionOutcome(game)).toEqual({ type: "draw", occurrences: 4 });
+    expect(repetitionOutcome(game)).toEqual({
+      type: "draw",
+      occurrences: 4,
+      perpetualCheckers: [],
+    });
   });
 
   it("perpetual check loses for the checking side", () => {
@@ -63,6 +84,22 @@ describe("repetition", () => {
     expect(repetitionOutcome(game)).toEqual({
       type: "perpetual-check",
       occurrences: 4,
+      loser: "sente",
+    });
+  });
+
+  it("play after the fourth occurrence cannot undo perpetual check", () => {
+    // The checking cycle decides the game at the fourth
+    // occurrence; a later non-checking loop back to the same
+    // position is a fifth occurrence and changes nothing.
+    const cycle = "1e2e 2a1a 2e1e 1a2a";
+    const quiet = "1e1d 2a2b 1d1e 2b2a";
+    const game = parseUsiGame(
+      `position sfen 7k1/9/9/9/8R/9/9/9/K8 b - 1 moves ${cycle} ${cycle} ${cycle} ${quiet}`,
+    );
+    expect(repetitionOutcome(game)).toEqual({
+      type: "perpetual-check",
+      occurrences: 5,
       loser: "sente",
     });
   });
@@ -247,6 +284,22 @@ describe("official 24/31-point declaration and impasse adjudication", () => {
       points: { sente: 26, gote: 17 },
     });
     expect(impasseOutcome(parseSfen("4k4/9/9/9/9/9/9/9/4K4 b - 1")).type).toBe("not-impasse");
+  });
+
+  it("handicap impasse adds removed pieces to uwate", () => {
+    // Gote has 17 points on the board; in a two-piece handicap
+    // the removed rook and bishop add 10, reaching 27.
+    const weak = "LNSG1GSNL/1R5B1/PPPPKPPPP/9/9/9/ppppppppp/9/lnsgkgsnl b - 1";
+    expect(impasseOutcome(parseSfen(weak), { handicap: "two-piece" })).toEqual({
+      type: "draw",
+      points: { sente: 26, gote: 27 },
+    });
+    // A bishop handicap adds only 5: 22 points, still below 24.
+    expect(impasseOutcome(parseSfen(weak), { handicap: "bishop" })).toEqual({
+      type: "win",
+      winner: "sente",
+      points: { sente: 26, gote: 22 },
+    });
   });
 
   it("27-point variant: 27-27 draws or goes to gote by organizer rule", () => {

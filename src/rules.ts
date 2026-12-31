@@ -1,5 +1,6 @@
 // Game-level rules: repetition, impasse, entering-king declaration.
 
+import { handicapRemovedPoints, type HandicapName } from "./handicap.ts";
 import { isInCheck } from "./moves.ts";
 import { baseKind } from "./piece.ts";
 import { applyMove, kingSquare } from "./position.ts";
@@ -12,10 +13,13 @@ export function positionKey(pos: Position): string {
   return formatSfen({ ...pos, moveNumber: 1 });
 }
 
-// Repetition outcome of a game at its final position.
+// Repetition outcome of a game at its final position. A draw
+// lists every side that checked on all of its cycle moves:
+// both sides listed is mutual perpetual check, still a draw
+// because the loss rule applies to one side only.
 export type RepetitionOutcome =
   | { type: "none"; occurrences: number }
-  | { type: "draw"; occurrences: number }
+  | { type: "draw"; occurrences: number; perpetualCheckers: Color[] }
   | { type: "perpetual-check"; occurrences: number; loser: Color };
 
 // Fourfold repetition is a draw, unless one side checked perpetually.
@@ -36,13 +40,16 @@ export function repetitionOutcome(game: Game): RepetitionOutcome {
   if (occurrences < 4) {
     return { type: "none", occurrences };
   }
-  // Moves of the cycle, from the first occurrence to the fourth.
+  // Moves of the cycle, from the first occurrence to the
+  // fourth. Play after the fourth occurrence cannot change the
+  // outcome, which was already decided there.
   const start = indices[0] ?? 0;
+  const fourth = indices[3] ?? positions.length - 1;
   const perpetual: Color[] = [];
   for (const color of ["sente", "gote"] as Color[]) {
     let ownMoves = 0;
     let allCheck = true;
-    for (let i = start; i + 1 < positions.length; i++) {
+    for (let i = start; i < fourth; i++) {
       const before = positions[i];
       const after = positions[i + 1];
       if (!before || !after || before.turn !== color) {
@@ -60,7 +67,7 @@ export function repetitionOutcome(game: Game): RepetitionOutcome {
   if (perpetual.length === 1 && perpetual[0]) {
     return { type: "perpetual-check", occurrences, loser: perpetual[0] };
   }
-  return { type: "draw", occurrences };
+  return { type: "draw", occurrences, perpetualCheckers: perpetual };
 }
 
 // Enemy camp ranks for a color.
@@ -222,6 +229,8 @@ export interface ImpasseOptions {
   rule?: "24-point" | "27-point";
   // At 27-27 the organizer chooses draw or gote win.
   equal27?: "draw" | "gote-win";
+  // Handicap game: removed pieces count as uwate's (gote).
+  handicap?: HandicapName;
 }
 
 // Agreed impasse adjudication by total point comparison.
@@ -237,7 +246,9 @@ export type ImpasseOutcome =
 export function impasseOutcome(pos: Position, options?: ImpasseOptions): ImpasseOutcome {
   const points: Record<Color, number> = {
     sente: impassePoints(pos, "sente"),
-    gote: impassePoints(pos, "gote"),
+    gote:
+      impassePoints(pos, "gote") +
+      (options?.handicap ? handicapRemovedPoints(options.handicap) : 0),
   };
   if (!isImpassePosition(pos)) {
     return { type: "not-impasse", points };

@@ -9,9 +9,12 @@
 - Judgement: check, checkmate, stalemate, hisshi (every reply still
   allows mate next move), and tsumero (mate threatens next move
   unless defended, but the position is not hisshi).
-- Game-level rules: fourfold repetition with perpetual-check loss,
+- Game-level rules: fourfold repetition with perpetual-check loss
+  (mutual perpetual check is a draw listing both checkers; a
+  perpetual-check foul is decided at the fourth occurrence),
   impasse positions and agreed-impasse adjudication (24-point rule,
-  plus the 27-point variant with its 27-27 organizer choice), and
+  plus the 27-point variant with its 27-27 organizer choice, and
+  handicap games counting removed pieces as uwate's), and
   entering-king declaration checks: the 27-point rule (sente 28,
   gote 27) and the official declaration (31+ points wins, 24-30
   draws, below 500 moves, any unmet condition loses).
@@ -76,7 +79,9 @@ The following are not yet defined and must not be assumed:
   position of `#` lines within a record (re-emitted at the top),
   and Shift_JIS characters outside the platform decoder's map.
 - CSA metadata semantics beyond the canonical keys above.
-- Mutual perpetual check and non-standard handicaps.
+- Non-standard handicaps, and repetition opened by playing on
+  after the fourth occurrence (official rules art. 8-3) beyond
+  the final-position outcome.
 - Performance targets for move generation.
 
 ## License

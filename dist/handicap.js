@@ -63,6 +63,19 @@ export const HANDICAP_NAMES = [
     "eight-piece",
     "ten-piece",
 ];
+// Impasse points of the removed pieces: in a handicap game
+// the removed pieces count as uwate's (big 5, small 1).
+export function handicapRemovedPoints(name) {
+    const pos = initialPosition();
+    let points = 0;
+    for (const square of REMOVED[name]) {
+        const cell = pos.board[squareIndex(square)];
+        if (cell) {
+            points += cell.kind === "R" || cell.kind === "B" ? 5 : 1;
+        }
+    }
+    return points;
+}
 // Handicap initial position; shitate (sente) moves first.
 export function handicapPosition(name) {
     const pos = initialPosition();

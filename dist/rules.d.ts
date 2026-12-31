@@ -1,3 +1,4 @@
+import { type HandicapName } from "./handicap.js";
 import type { Color, Game, Position } from "./types.js";
 export declare function positionKey(pos: Position): string;
 export type RepetitionOutcome = {
@@ -6,6 +7,7 @@ export type RepetitionOutcome = {
 } | {
     type: "draw";
     occurrences: number;
+    perpetualCheckers: Color[];
 } | {
     type: "perpetual-check";
     occurrences: number;
@@ -37,6 +39,7 @@ export declare function impassePoints(pos: Position, color: Color): number;
 export interface ImpasseOptions {
     rule?: "24-point" | "27-point";
     equal27?: "draw" | "gote-win";
+    handicap?: HandicapName;
 }
 export type ImpasseOutcome = {
     type: "not-impasse";

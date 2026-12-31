@@ -1,4 +1,5 @@
 // Game-level rules: repetition, impasse, entering-king declaration.
+import { handicapRemovedPoints } from "./handicap.js";
 import { isInCheck } from "./moves.js";
 import { baseKind } from "./piece.js";
 import { applyMove, kingSquare } from "./position.js";
@@ -26,13 +27,16 @@ export function repetitionOutcome(game) {
     if (occurrences < 4) {
         return { type: "none", occurrences };
     }
-    // Moves of the cycle, from the first occurrence to the fourth.
+    // Moves of the cycle, from the first occurrence to the
+    // fourth. Play after the fourth occurrence cannot change the
+    // outcome, which was already decided there.
     const start = indices[0] ?? 0;
+    const fourth = indices[3] ?? positions.length - 1;
     const perpetual = [];
     for (const color of ["sente", "gote"]) {
         let ownMoves = 0;
         let allCheck = true;
-        for (let i = start; i + 1 < positions.length; i++) {
+        for (let i = start; i < fourth; i++) {
             const before = positions[i];
             const after = positions[i + 1];
             if (!before || !after || before.turn !== color) {
@@ -50,7 +54,7 @@ export function repetitionOutcome(game) {
     if (perpetual.length === 1 && perpetual[0]) {
         return { type: "perpetual-check", occurrences, loser: perpetual[0] };
     }
-    return { type: "draw", occurrences };
+    return { type: "draw", occurrences, perpetualCheckers: perpetual };
 }
 // Enemy camp ranks for a color.
 function inEnemyCamp(color, rank) {
@@ -165,7 +169,8 @@ export function impassePoints(pos, color) {
 export function impasseOutcome(pos, options) {
     const points = {
         sente: impassePoints(pos, "sente"),
-        gote: impassePoints(pos, "gote"),
+        gote: impassePoints(pos, "gote") +
+            (options?.handicap ? handicapRemovedPoints(options.handicap) : 0),
     };
     if (!isImpassePosition(pos)) {
         return { type: "not-impasse", points };

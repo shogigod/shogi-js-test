@@ -15,6 +15,7 @@ interface BenchCase {
 // Fixed suite; the initial counts are known perft values.
 const SUITE: BenchCase[] = [
   { name: "initial-3", position: initialPosition(), depth: 3, expected: 25470 },
+  { name: "initial-4", position: initialPosition(), depth: 4, expected: 719731 },
   { name: "two-piece-3", position: handicapPosition("two-piece"), depth: 3 },
   { name: "ten-piece-3", position: handicapPosition("ten-piece"), depth: 3 },
 ];
