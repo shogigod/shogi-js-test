@@ -1,6 +1,7 @@
 // Legal move enumeration: movement, drops, nifu, uchifuzume.
 import { baseKind, dropForbidden, forwardSign, inPromotionZone, isPromoted, MOVEMENTS, mustPromote, PROMOTES_TO, } from "./piece.js";
-import { applyMove, kingSquare, pieceAt } from "./position.js";
+import { kingSquare, pieceAt } from "./position.js";
+import { makeMove, unmakeMove } from "./make-move.js";
 import { indexSquare, opponent } from "./types.js";
 // Squares a piece attacks, ignoring whose piece stands there.
 export function attacksFrom(pos, from, piece) {
@@ -33,25 +34,53 @@ function slide(pos, from, df, dr, out) {
 function onBoard(square) {
     return square.file >= 1 && square.file <= 9 && square.rank >= 1 && square.rank <= 9;
 }
-// Whether one piece attacks a target square, without allocating.
-function attacksSquare(pos, from, piece, target) {
-    const sign = forwardSign(piece.color) === -1 ? 1 : -1;
-    const movement = MOVEMENTS[piece.kind];
-    for (const step of movement.steps) {
-        if (from.file + step.df * sign === target.file && from.rank + step.dr * sign === target.rank) {
+// Distinct step offsets across all kinds, sente orientation.
+const STEP_OFFSETS = [
+    ...new Map(Object.values(MOVEMENTS)
+        .flatMap((movement) => movement.steps)
+        .map((step) => [`${step.df},${step.dr}`, step])).values(),
+];
+// Distinct slide directions across all kinds, sente orientation.
+const SLIDE_DIRECTIONS = [
+    ...new Map(Object.values(MOVEMENTS)
+        .flatMap((movement) => movement.slides)
+        .map((ray) => [`${ray.df},${ray.dr}`, ray])).values(),
+];
+// Whether a color's king is under attack.
+export function isInCheck(pos, color) {
+    const king = kingSquare(pos, color);
+    return king !== null && isInCheckAt(pos, color, king);
+}
+// Check test at a known king square, by reverse lookup from the king:
+// step attackers sit at king-minus-step, slide attackers are the first
+// piece on each ray from the king.
+function isInCheckAt(pos, color, king) {
+    const attacker = opponent(color);
+    const sign = forwardSign(attacker) === -1 ? 1 : -1;
+    for (const step of STEP_OFFSETS) {
+        const file = king.file - step.df * sign;
+        const rank = king.rank - step.dr * sign;
+        if (file < 1 || file > 9 || rank < 1 || rank > 9) {
+            continue;
+        }
+        const cell = pos.board[(rank - 1) * 9 + (9 - file)];
+        if (cell?.color === attacker &&
+            MOVEMENTS[cell.kind].steps.some((s) => s.df === step.df && s.dr === step.dr)) {
             return true;
         }
     }
-    for (const ray of movement.slides) {
+    for (const ray of SLIDE_DIRECTIONS) {
         const df = ray.df * sign;
         const dr = ray.dr * sign;
-        let file = from.file + df;
-        let rank = from.rank + dr;
+        let file = king.file + df;
+        let rank = king.rank + dr;
         while (file >= 1 && file <= 9 && rank >= 1 && rank <= 9) {
-            if (file === target.file && rank === target.rank) {
-                return true;
-            }
-            if (pieceAt(pos, { file, rank })) {
+            const cell = pos.board[(rank - 1) * 9 + (9 - file)];
+            if (cell) {
+                if (cell.color === attacker &&
+                    MOVEMENTS[cell.kind].slides.some((s) => s.df === -ray.df && s.dr === -ray.dr)) {
+                    return true;
+                }
                 break;
             }
             file += df;
@@ -60,50 +89,63 @@ function attacksSquare(pos, from, piece, target) {
     }
     return false;
 }
-// Whether a color's king is under attack.
-export function isInCheck(pos, color) {
-    const king = kingSquare(pos, color);
-    if (!king) {
-        return false;
-    }
-    return pos.board.some((cell, index) => {
-        if (!cell || cell.color === color) {
-            return false;
-        }
-        return attacksSquare(pos, indexSquare(index), cell, king);
-    });
-}
-// Promotion variants of one board move.
-function promotionVariants(piece, from, to) {
+// Push promotion variants of one board move.
+function pushBoardMove(out, piece, from, to) {
     const base = baseKind(piece.kind);
     const canPromote = !isPromoted(piece.kind) &&
         PROMOTES_TO[base] !== undefined &&
         (inPromotionZone(piece.color, from.rank) || inPromotionZone(piece.color, to.rank));
     if (!canPromote) {
-        return [{ kind: "move", from, to, promote: false }];
+        out.push({ kind: "move", from, to, promote: false });
+        return;
     }
     if (mustPromote(base, piece.color, to.rank)) {
-        return [{ kind: "move", from, to, promote: true }];
+        out.push({ kind: "move", from, to, promote: true });
+        return;
     }
-    return [
-        { kind: "move", from, to, promote: false },
-        { kind: "move", from, to, promote: true },
-    ];
+    out.push({ kind: "move", from, to, promote: false });
+    out.push({ kind: "move", from, to, promote: true });
 }
-// Pseudo-legal board moves of the side to move.
+// Pseudo-legal board moves of the side to move, generated in place
+// without intermediate attack lists.
 function boardMoves(pos) {
     const out = [];
-    pos.board.forEach((cell, index) => {
+    const sign = forwardSign(pos.turn) === -1 ? 1 : -1;
+    for (let index = 0; index < 81; index++) {
+        const cell = pos.board[index];
         if (!cell || cell.color !== pos.turn) {
-            return;
+            continue;
         }
         const from = indexSquare(index);
-        for (const to of attacksFrom(pos, from, cell)) {
-            if (pieceAt(pos, to)?.color !== pos.turn) {
-                out.push(...promotionVariants(cell, from, to));
+        const movement = MOVEMENTS[cell.kind];
+        for (const step of movement.steps) {
+            const file = from.file + step.df * sign;
+            const rank = from.rank + step.dr * sign;
+            if (file < 1 || file > 9 || rank < 1 || rank > 9) {
+                continue;
+            }
+            if (pos.board[(rank - 1) * 9 + (9 - file)]?.color !== pos.turn) {
+                pushBoardMove(out, cell, from, { file, rank });
             }
         }
-    });
+        for (const ray of movement.slides) {
+            const df = ray.df * sign;
+            const dr = ray.dr * sign;
+            let file = from.file + df;
+            let rank = from.rank + dr;
+            while (file >= 1 && file <= 9 && rank >= 1 && rank <= 9) {
+                const target = pos.board[(rank - 1) * 9 + (9 - file)];
+                if (target?.color !== pos.turn) {
+                    pushBoardMove(out, cell, from, { file, rank });
+                }
+                if (target) {
+                    break;
+                }
+                file += df;
+                rank += dr;
+            }
+        }
+    }
     return out;
 }
 // Files already holding an unpromoted pawn of the color (nifu).
@@ -111,7 +153,7 @@ function pawnFiles(pos, color) {
     const files = new Set();
     pos.board.forEach((cell, index) => {
         if (cell?.color === color && cell.kind === "P") {
-            files.add(indexSquare(index).file);
+            files.add(9 - (index % 9));
         }
     });
     return files;
@@ -130,37 +172,60 @@ function dropMoves(pos) {
             if (pos.board[index]) {
                 continue;
             }
-            const to = indexSquare(index);
-            if (dropForbidden(piece, pos.turn, to.rank)) {
+            const file = 9 - (index % 9);
+            const rank = Math.floor(index / 9) + 1;
+            if (dropForbidden(piece, pos.turn, rank)) {
                 continue;
             }
-            if (piece === "P" && nifuFiles?.has(to.file)) {
+            if (piece === "P" && nifuFiles?.has(file)) {
                 continue;
             }
-            out.push({ kind: "drop", piece, to });
+            out.push({ kind: "drop", piece, to: { file, rank } });
         }
     }
     return out;
 }
-// Uchifuzume: a pawn drop that checkmates is illegal.
-function isUchifuzume(move, next) {
-    if (move.kind !== "drop" || move.piece !== "P") {
-        return false;
-    }
-    if (!isInCheck(next, next.turn)) {
-        return false;
-    }
-    return legalMovesInternal(next, false).length === 0;
-}
 // Legal moves; the flag disables nested uchifuzume judgement.
+// The position is mutated transiently and restored before returning.
 function legalMovesInternal(pos, judgeUchifuzume) {
-    return [...boardMoves(pos), ...dropMoves(pos)].filter((move) => {
-        const next = applyMove(pos, move);
-        if (isInCheck(next, pos.turn)) {
-            return false;
+    const mover = pos.turn;
+    const moverKing = kingSquare(pos, mover);
+    const opponentKing = kingSquare(pos, opponent(mover));
+    const out = [];
+    function consider(move) {
+        const undo = makeMove(pos, move);
+        try {
+            const king = move.kind === "move" &&
+                moverKing !== null &&
+                move.from.file === moverKing.file &&
+                move.from.rank === moverKing.rank
+                ? move.to
+                : moverKing;
+            if (king !== null && isInCheckAt(pos, mover, king)) {
+                return;
+            }
+            // Uchifuzume: a pawn drop that checkmates is illegal.
+            if (judgeUchifuzume &&
+                move.kind === "drop" &&
+                move.piece === "P" &&
+                opponentKing !== null &&
+                isInCheckAt(pos, pos.turn, opponentKing) &&
+                legalMovesInternal(pos, false).length === 0) {
+                return;
+            }
+            out.push(move);
         }
-        return !judgeUchifuzume || !isUchifuzume(move, next);
-    });
+        finally {
+            unmakeMove(pos, move, undo);
+        }
+    }
+    for (const move of boardMoves(pos)) {
+        consider(move);
+    }
+    for (const move of dropMoves(pos)) {
+        consider(move);
+    }
+    return out;
 }
 // All legal moves of the side to move.
 export function legalMoves(pos) {
@@ -175,7 +240,17 @@ export function perft(pos, depth) {
     if (depth === 1) {
         return moves.length;
     }
-    return moves.reduce((sum, move) => sum + perft(applyMove(pos, move), depth - 1), 0);
+    let sum = 0;
+    for (const move of moves) {
+        const undo = makeMove(pos, move);
+        try {
+            sum += perft(pos, depth - 1);
+        }
+        finally {
+            unmakeMove(pos, move, undo);
+        }
+    }
+    return sum;
 }
 // Side to move has no legal move.
 export function hasNoLegalMove(pos) {

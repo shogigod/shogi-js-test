@@ -7,6 +7,7 @@ import {
   isHisshi,
   isInCheck,
   isTsumero,
+  judge,
   legalMoves,
   parseSfen,
   perft,
@@ -116,5 +117,24 @@ describe("judgement", () => {
     const pos = initialPosition();
     expect(isHisshi(pos)).toBe(false);
     expect(isTsumero(pos)).toBe(false);
+  });
+
+  it("judge summary matches the individual definitions", () => {
+    expect(judge(initialPosition())).toEqual({
+      inCheck: false,
+      checkmate: false,
+      stalemate: false,
+      hisshi: false,
+      tsumero: false,
+      legalMoveCount: 30,
+    });
+    expect(judge(parseSfen("8k/7G1/7S1/9/9/9/9/9/K8 w - 1"))).toEqual({
+      inCheck: true,
+      checkmate: true,
+      stalemate: false,
+      hisshi: false,
+      tsumero: false,
+      legalMoveCount: 0,
+    });
   });
 });

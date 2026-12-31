@@ -14,41 +14,51 @@ export function isStalemate(pos) {
 export function matingMoves(pos) {
     return legalMoves(pos).filter((move) => isCheckmate(applyMove(pos, move)));
 }
-// Whether the side to move can checkmate in one.
+// Whether the side to move can checkmate in one, stopping at the first.
 export function hasMatingMove(pos) {
-    return matingMoves(pos).length > 0;
+    for (const move of legalMoves(pos)) {
+        if (isCheckmate(applyMove(pos, move))) {
+            return true;
+        }
+    }
+    return false;
 }
 // Position with the turn passed to the other side.
 function passed(pos) {
     return { ...pos, turn: opponent(pos.turn) };
 }
-// Hisshi: every legal reply still allows mate next move.
-export function isHisshi(pos) {
-    if (isCheckmate(pos)) {
-        return false;
-    }
-    const replies = legalMoves(pos);
-    if (replies.length === 0) {
+// Hisshi from precomputed replies: every reply still allows mate.
+function hisshiFrom(pos, replies, checkmate) {
+    if (checkmate || replies.length === 0) {
         return false;
     }
     return replies.every((reply) => hasMatingMove(applyMove(pos, reply)));
 }
+// Hisshi: every legal reply still allows mate next move.
+export function isHisshi(pos) {
+    return hisshiFrom(pos, legalMoves(pos), isCheckmate(pos));
+}
 // Tsumero: mate threatens next move unless defended; not hisshi.
 export function isTsumero(pos) {
-    if (isCheckmate(pos) || isHisshi(pos)) {
+    const checkmate = isCheckmate(pos);
+    if (checkmate || hisshiFrom(pos, legalMoves(pos), checkmate)) {
         return false;
     }
     return hasMatingMove(passed(pos));
 }
-// Full judgement of a position.
+// Full judgement of a position, sharing one legal-move enumeration.
 export function judge(pos) {
+    const inCheck = isInCheck(pos, pos.turn);
+    const replies = legalMoves(pos);
+    const checkmate = inCheck && replies.length === 0;
+    const hisshi = hisshiFrom(pos, replies, checkmate);
     return {
-        inCheck: isInCheck(pos, pos.turn),
-        checkmate: isCheckmate(pos),
-        stalemate: isStalemate(pos),
-        hisshi: isHisshi(pos),
-        tsumero: isTsumero(pos),
-        legalMoveCount: legalMoves(pos).length,
+        inCheck,
+        checkmate,
+        stalemate: !inCheck && replies.length === 0,
+        hisshi,
+        tsumero: !checkmate && !hisshi && hasMatingMove(passed(pos)),
+        legalMoveCount: replies.length,
     };
 }
 // Color whose king is mated, if any.
