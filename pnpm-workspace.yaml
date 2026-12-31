@@ -1,0 +1,4 @@
+# pnpm settings for this project.
+minimumReleaseAge: 0
+allowBuilds:
+  nx: true

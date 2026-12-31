@@ -1,0 +1,133 @@
+// Formal tests: record format conversion round-trips.
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import {
+  applyMove,
+  formatCsaGame,
+  formatKifGame,
+  formatKi2Game,
+  formatSfen,
+  formatUsiGame,
+  formatUsiMove,
+  INITIAL_SFEN,
+  initialPosition,
+  legalMoves,
+  parseCsaGame,
+  parseKifGame,
+  parseKi2Game,
+  parseSfen,
+  parseUsiGame,
+  type Game,
+  type Position,
+} from "../src/index.ts";
+
+// Sample opening in USI notation.
+const SAMPLE =
+  "position startpos moves 7g7f 3c3d 2g2f 8c8d 2f2e 8d8e 6i7h 3a3b 2e2d 2c2d 2h2d 8e8f 8g8f 8b8f 2d3d 8f7f";
+
+// Move sequence as USI strings for identity comparison.
+function usiMoves(game: Game): string[] {
+  return game.moves.map(formatUsiMove);
+}
+
+// Deterministic pseudo-random playout from a seed.
+function playout(seed: number, plies: number): Game {
+  let state = seed >>> 0 || 1;
+  const next = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state;
+  };
+  let pos: Position = initialPosition();
+  const moves = [];
+  for (let i = 0; i < plies; i++) {
+    const legal = legalMoves(pos);
+    if (legal.length === 0) {
+      break;
+    }
+    const move = legal[next() % legal.length];
+    if (!move) {
+      break;
+    }
+    moves.push(move);
+    pos = applyMove(pos, move);
+  }
+  return { initial: initialPosition(), moves };
+}
+
+describe("SFEN", () => {
+  it("initial position round-trips", () => {
+    expect(formatSfen(parseSfen(INITIAL_SFEN))).toBe(INITIAL_SFEN);
+    expect(formatSfen(initialPosition())).toBe(INITIAL_SFEN);
+  });
+
+  it("hands and promoted pieces round-trip", () => {
+    const sfen = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b RB2Pg 1";
+    expect(formatSfen(parseSfen(sfen))).toBe(sfen);
+    const promoted = "8k/7+P1/9/9/9/9/9/9/K8 w - 1";
+    expect(formatSfen(parseSfen(promoted))).toBe(promoted);
+  });
+});
+
+describe("game format conversion", () => {
+  it("USI sample parses and reformats identically", () => {
+    expect(formatUsiGame(parseUsiGame(SAMPLE))).toBe(SAMPLE);
+  });
+
+  it("CSA round-trip preserves the move sequence", () => {
+    const game = parseUsiGame(SAMPLE);
+    expect(usiMoves(parseCsaGame(formatCsaGame(game)))).toEqual(usiMoves(game));
+  });
+
+  it("KIF round-trip preserves the move sequence", () => {
+    const game = parseUsiGame(SAMPLE);
+    expect(usiMoves(parseKifGame(formatKifGame(game)))).toEqual(usiMoves(game));
+  });
+
+  it("KI2 round-trip preserves the move sequence", () => {
+    const game = parseUsiGame(SAMPLE);
+    expect(usiMoves(parseKi2Game(formatKi2Game(game)))).toEqual(usiMoves(game));
+  });
+
+  it("cross-format: CSA to KIF to KI2 to USI is identity", () => {
+    const game = parseUsiGame(SAMPLE);
+    const viaCsa = parseCsaGame(formatCsaGame(game));
+    const viaKif = parseKifGame(formatKifGame(viaCsa));
+    const viaKi2 = parseKi2Game(formatKi2Game(viaKif));
+    expect(formatUsiGame(viaKi2)).toBe(SAMPLE);
+  });
+
+  it("CSA termination token is preserved", () => {
+    const game = { ...parseUsiGame(SAMPLE), result: "%TORYO" };
+    expect(parseCsaGame(formatCsaGame(game)).result).toBe("%TORYO");
+  });
+});
+
+describe("property-based round-trips", () => {
+  it("random games round-trip through every format", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 100000 }), (seed) => {
+        const game = playout(seed, 40);
+        const expected = usiMoves(game);
+        expect(usiMoves(parseUsiGame(formatUsiGame(game)))).toEqual(expected);
+        expect(usiMoves(parseCsaGame(formatCsaGame(game)))).toEqual(expected);
+        expect(usiMoves(parseKifGame(formatKifGame(game)))).toEqual(expected);
+        expect(usiMoves(parseKi2Game(formatKi2Game(game)))).toEqual(expected);
+      }),
+      { numRuns: 30 },
+    );
+  });
+
+  it("random positions round-trip through SFEN", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 100000 }), (seed) => {
+        const game = playout(seed, 40);
+        let pos = game.initial;
+        for (const move of game.moves) {
+          pos = applyMove(pos, move);
+          expect(formatSfen(parseSfen(formatSfen(pos)))).toBe(formatSfen(pos));
+        }
+      }),
+      { numRuns: 30 },
+    );
+  });
+});

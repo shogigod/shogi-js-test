@@ -1,0 +1,37 @@
+{
+  "name": "shogi-js-test",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shogi library in TypeScript: legal moves, mate/hisshi/tsumero judgement, KIF/KI2/CSA/SFEN/USI conversion.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:changed": "vitest run --changed",
+    "test:coverage": "vitest run --coverage",
+    "mutate": "stryker run stryker.config.ts"
+  },
+  "devDependencies": {
+    "@stryker-mutator/api": "^10.3.0",
+    "@stryker-mutator/core": "^10.3.0",
+    "@stryker-mutator/typescript-checker": "^10.3.0",
+    "@stryker-mutator/vitest-runner": "^10.3.0",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^5.0.1",
+    "knip": "^6.59.0",
+    "nx": "^24.2.1",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20.9"
+  },
+  "packageManager": "pnpm@12.31.0"
+}

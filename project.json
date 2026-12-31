@@ -1,0 +1,55 @@
+{
+  "$schema": "./node_modules/nx/schemas/project-schema.json",
+  "name": "shogi-js-test",
+  "targets": {
+    "check": {
+      "dependsOn": ["check-format", "typecheck", "lint", "check-exports", "test"]
+    },
+    "check-exports": {
+      "executor": "nx:run-commands",
+      "options": { "command": "knip" }
+    },
+    "check-format": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "oxfmt --check \"{src,test}/**/*.ts\" \"*.config.ts\" package.json project.json nx.json knip.json oxlint.json tsconfig.json tsconfig.stryker.json .oxfmtrc.json pnpm-workspace.yaml"
+      }
+    },
+    "format": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "oxfmt --write \"{src,test}/**/*.ts\" \"*.config.ts\" package.json project.json nx.json knip.json oxlint.json tsconfig.json tsconfig.stryker.json .oxfmtrc.json pnpm-workspace.yaml"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "oxlint -c oxlint.json src test vitest.config.ts vitest.stryker.config.ts stryker.config.ts"
+      }
+    },
+    "setup": {
+      "executor": "nx:run-commands",
+      "options": { "command": "pnpm install" }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "pnpm run test" }
+    },
+    "test-changed": {
+      "executor": "nx:run-commands",
+      "options": { "command": "pnpm run test:changed" }
+    },
+    "test-coverage": {
+      "executor": "nx:run-commands",
+      "options": { "command": "pnpm run test:coverage" }
+    },
+    "test-mutation": {
+      "executor": "nx:run-commands",
+      "options": { "command": "pnpm run mutate" }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": { "command": "tsc -p tsconfig.json --noEmit" }
+    }
+  }
+}

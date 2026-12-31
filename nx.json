@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/nx/schemas/nx-schema.json",
+  "namedInputs": {
+    "default": ["{projectRoot}/**/*", "sharedGlobals"],
+    "sharedGlobals": [
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/pnpm-lock.yaml",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/project.json",
+      "{workspaceRoot}/oxlint.json",
+      "{workspaceRoot}/knip.json",
+      "{workspaceRoot}/.oxfmtrc.json",
+      "{workspaceRoot}/tsconfig.json",
+      "{workspaceRoot}/vitest.config.ts",
+      "{workspaceRoot}/stryker.config.ts",
+      "{workspaceRoot}/tsconfig.stryker.json",
+      "{workspaceRoot}/AGENTS.md"
+    ]
+  },
+  "targetDefaults": {
+    "check-exports": { "cache": true, "inputs": ["default"] },
+    "check-format": { "cache": true, "inputs": ["default"] },
+    "lint": { "cache": true, "inputs": ["default"] },
+    "test": { "cache": true, "inputs": ["default"] },
+    "typecheck": { "cache": true, "inputs": ["default"] }
+  }
+}
