@@ -5,6 +5,8 @@ export * from "./piece.ts";
 export * from "./position.ts";
 export * from "./moves.ts";
 export * from "./judge.ts";
+export * from "./handicap.ts";
+export * from "./rules.ts";
 export * from "./sfen.ts";
 export * from "./usi.ts";
 export * from "./csa.ts";

@@ -49,9 +49,10 @@ function formatHands(pos: Position): string[] {
     const entries = Object.entries(pos.hands[color]).filter(([, n]) => n);
     if (entries.length > 0) {
       const sign = color === "sente" ? "+" : "-";
-      lines.push(
-        `P${sign}${entries.map(([kind]) => `00${CSA_CODES[kind as PieceKind]}`).join("")}`,
-      );
+      const cells = entries
+        .map(([kind, count]) => `00${CSA_CODES[kind as PieceKind]}`.repeat(count ?? 0))
+        .join("");
+      lines.push(`P${sign}${cells}`);
     }
   }
   return lines;
@@ -73,13 +74,26 @@ function formatMove(pos: Position, move: Move): string {
 
 // Format a game as a CSA record.
 export function formatCsaGame(game: Game): string {
-  const lines = ["V2.2", ...formatBoard(game.initial), ...formatHands(game.initial)];
+  const metadata = Object.entries(game.metadata ?? {}).map(([key, value]) =>
+    key.startsWith("$") ? `${key}:${value}` : `${key}${value}`,
+  );
+  const lines = ["V2.2", ...metadata, ...formatBoard(game.initial), ...formatHands(game.initial)];
   lines.push(game.initial.turn === "sente" ? "+" : "-");
   let pos = game.initial;
-  for (const move of game.moves) {
+  game.moves.forEach((move, i) => {
     lines.push(formatMove(pos, move));
+    const time = game.moveTimes?.[i];
+    if (time) {
+      lines.push(time.startsWith("T") ? time : `T${time}`);
+    }
+    const comment = game.moveComments?.[i];
+    if (comment) {
+      for (const part of comment.split("\n")) {
+        lines.push(`'${part}`);
+      }
+    }
     pos = applyMove(pos, move);
-  }
+  });
   if (game.result) {
     lines.push(game.result);
   }
@@ -138,48 +152,110 @@ function parseMoveLine(pos: Position, line: string): Move {
   return match;
 }
 
+// Initial position from a PI line, with handicap removals.
+function parsePiLine(line: string): Position {
+  const pos = initialPosition();
+  const rest = line.slice(2);
+  for (let i = 0; i + 4 <= rest.length; i += 4) {
+    const file = Number(rest[i]);
+    const rank = Number(rest[i + 1]);
+    pos.board[squareIndex({ file, rank })] = null;
+  }
+  return pos;
+}
+
+// Parse state while reading a CSA record.
+interface CsaState {
+  pos: Position;
+  started: boolean;
+  moves: Move[];
+  metadata: Record<string, string>;
+  moveTimes: (string | null)[];
+  moveComments: (string | null)[];
+  result?: string;
+}
+
+// One CSA line applied to the parse state.
+function csaLine(state: CsaState, line: string): void {
+  if (line.startsWith("N+") || line.startsWith("N-")) {
+    state.metadata[line.slice(0, 2)] = line.slice(2);
+  } else if (line.startsWith("$")) {
+    const colon = line.indexOf(":");
+    if (colon > 0) {
+      state.metadata[line.slice(0, colon)] = line.slice(colon + 1);
+    }
+  } else if (line.startsWith("'")) {
+    const index = state.moves.length - 1;
+    if (index >= 0) {
+      const prior = state.moveComments[index];
+      state.moveComments[index] = prior ? `${prior}\n${line.slice(1)}` : line.slice(1);
+    }
+  } else if (/^T\d+$/.test(line)) {
+    if (state.moves.length > 0) {
+      state.moveTimes[state.moves.length - 1] = line;
+    }
+  } else if (line.startsWith("PI")) {
+    state.pos = parsePiLine(line);
+  } else if (/^P[1-9]/.test(line)) {
+    parseBoardRow(state.pos, line);
+  } else if (/^P[+-]/.test(line)) {
+    parseHandLine(state.pos, line);
+  } else if (line === "+" || line === "-") {
+    state.pos.turn = line === "+" ? "sente" : "gote";
+    state.started = true;
+  } else if (line.startsWith("%")) {
+    state.result = line;
+  } else if (/^[+-]\d{4}[A-Z]{2}/.test(line)) {
+    if (!state.started) {
+      throw new Error("CSA move before turn line");
+    }
+    const move = parseMoveLine(state.pos, line);
+    state.moves.push(move);
+    state.moveTimes.push(null);
+    state.moveComments.push(null);
+    state.pos = applyMove(state.pos, move);
+  }
+}
+
 // Parse a CSA record into a game.
 export function parseCsaGame(text: string): Game {
-  let pos = emptyPosition();
-  let started = false;
-  const moves: Move[] = [];
-  let result: string | undefined;
+  const state: CsaState = {
+    pos: emptyPosition(),
+    started: false,
+    moves: [],
+    metadata: {},
+    moveTimes: [],
+    moveComments: [],
+  };
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (line === "" || line.startsWith("V") || line.startsWith("N") || line.startsWith("'")) {
-      continue;
-    }
-    if (line === "PI") {
-      pos = initialPosition();
-    } else if (/^P[1-9]/.test(line)) {
-      parseBoardRow(pos, line);
-    } else if (/^P[+-]/.test(line)) {
-      parseHandLine(pos, line);
-    } else if (line === "+" || line === "-") {
-      pos.turn = line === "+" ? "sente" : "gote";
-      started = true;
-    } else if (line.startsWith("%")) {
-      result = line;
-    } else if (/^[+-]\d{4}[A-Z]{2}/.test(line)) {
-      if (!started) {
-        throw new Error("CSA move before turn line");
-      }
-      const move = parseMoveLine(pos, line);
-      moves.push(move);
-      pos = applyMove(pos, move);
+    if (line !== "" && !line.startsWith("V")) {
+      csaLine(state, line);
     }
   }
-  const initial = replayInitial(text, moves);
-  return result ? { initial, moves, result } : { initial, moves };
+  const game: Game = { initial: replayInitial(text), moves: state.moves };
+  if (state.result) {
+    game.result = state.result;
+  }
+  if (Object.keys(state.metadata).length > 0) {
+    game.metadata = state.metadata;
+  }
+  if (state.moveTimes.some((time) => time !== null)) {
+    game.moveTimes = state.moveTimes;
+  }
+  if (state.moveComments.some((comment) => comment !== null)) {
+    game.moveComments = state.moveComments;
+  }
+  return game;
 }
 
 // Rebuild the initial position by re-reading the header lines.
-function replayInitial(text: string, _moves: Move[]): Position {
+function replayInitial(text: string): Position {
   let pos = emptyPosition();
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (line === "PI") {
-      pos = initialPosition();
+    if (line.startsWith("PI")) {
+      pos = parsePiLine(line);
     } else if (/^P[1-9]/.test(line)) {
       parseBoardRow(pos, line);
     } else if (/^P[+-]/.test(line)) {

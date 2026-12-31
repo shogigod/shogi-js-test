@@ -42,6 +42,14 @@ export interface Game {
   moves: Move[];
   // Termination token as written in the source record, if any.
   result?: string;
+  // Header metadata as written, keyed by the source format's key.
+  metadata?: Record<string, string>;
+  // Per-move elapsed-time text as written, parallel to moves.
+  moveTimes?: (string | null)[];
+  // Per-move comment text as written, parallel to moves.
+  moveComments?: (string | null)[];
+  // Raw variation text as written, semantics not interpreted.
+  variations?: string;
 }
 
 // Opposite color.

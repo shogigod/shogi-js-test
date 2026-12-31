@@ -9,9 +9,16 @@
 - Judgement: check, checkmate, stalemate, hisshi (every reply still
   allows mate next move), and tsumero (mate threatens next move
   unless defended, but the position is not hisshi).
+- Game-level rules: fourfold repetition with perpetual-check loss,
+  impasse positions, and 27-point entering-king declaration
+  eligibility.
+- Standard handicap presets, from lance to ten-piece.
 - Record format conversion between KIF, KI2, CSA (V2.2), SFEN
   (positions), and USI (moves and position commands), through a
   common `Game` value: an initial `Position` plus a move sequence.
+  KIF and CSA header metadata, per-move elapsed times, and comments
+  are preserved as written; KIF variations are preserved as raw
+  text. KIF bytes are decoded as UTF-8, falling back to Shift_JIS.
 
 ## Usage
 
@@ -39,20 +46,22 @@ pnpm exec nx check
 
 `check` runs format check, typecheck, lint, export check (knip),
 and the formal test suite in `test/`. Mutation testing is periodic:
-`pnpm exec nx test-mutation`.
+`pnpm exec nx test-mutation`. The perft benchmark
+`pnpm exec nx bench` checkpoints after every case and resumes from
+`bench/checkpoint.json`.
 
 ## Undefined
 
 The following are not yet defined and must not be assumed:
 
 - Public API stability, package name, and publishing form.
-- KIF metadata preservation (players, dates, time controls,
-  comments, variations) and Shift_JIS decoding; records are read
-  and written as UTF-8 text with board diagram and move list only.
-- CSA metadata beyond the termination token (`%TORYO` and kin).
-- Repetition (sennichi-te), impasse (jishogi), and entering-king
-  declaration judgement.
-- Handicap initial positions as named presets.
+- KIF variation semantics (preserved as raw text only), `#` header
+  lines, and Shift_JIS encoding; decoding is supported.
+- CSA metadata semantics beyond preservation as written, and
+  termination tokens beyond `%TORYO` and kin.
+- Impasse adjudication beyond position detection (point comparison
+  and declaration procedure), the 24/31-point declaration variant,
+  mutual perpetual check, and non-standard handicaps.
 - Performance targets for move generation.
 
 ## License

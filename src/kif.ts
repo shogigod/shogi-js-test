@@ -40,7 +40,9 @@ function formatHandLine(pos: Position, color: Color): string {
 
 // Format a game as a KIF record.
 export function formatKifGame(game: Game): string {
+  const metadata = Object.entries(game.metadata ?? {}).map(([key, value]) => `${key}：${value}`);
   const lines = [
+    ...metadata,
     `後手の持駒：${formatHandLine(game.initial, "gote")}`,
     ...formatDiagram(game.initial),
     `先手の持駒：${formatHandLine(game.initial, "sente")}`,
@@ -49,12 +51,23 @@ export function formatKifGame(game: Game): string {
   let pos = game.initial;
   let prevTo: Square | null = null;
   game.moves.forEach((move, i) => {
-    lines.push(`${String(i + 1).padStart(4)} ${formatMoveText(pos, move, prevTo, true)}`);
+    const time = game.moveTimes?.[i];
+    const suffix = time ? ` (${time})` : "";
+    lines.push(`${String(i + 1).padStart(4)} ${formatMoveText(pos, move, prevTo, true)}${suffix}`);
+    const comment = game.moveComments?.[i];
+    if (comment) {
+      for (const part of comment.split("\n")) {
+        lines.push(`*${part}`);
+      }
+    }
     prevTo = move.to;
     pos = applyMove(pos, move);
   });
   if (game.result) {
     lines.push(game.result);
+  }
+  if (game.variations) {
+    lines.push(game.variations);
   }
   return `${lines.join("\n")}\n`;
 }
@@ -104,10 +117,19 @@ interface KifState {
   prevTo: Square | null;
   result?: string;
   rank: number;
+  metadata: Record<string, string>;
+  moveTimes: (string | null)[];
+  moveComments: (string | null)[];
+  variationLines: string[];
+  inVariations: boolean;
 }
 
 // One KIF line applied to the parse state.
 function kifLine(state: KifState, line: string): void {
+  if (state.inVariations || line.startsWith("変化")) {
+    kifNonDiagramLine(state, line);
+    return;
+  }
   if (line.startsWith("|")) {
     if (!state.sawDiagram) {
       state.pos = emptyPosition();
@@ -122,6 +144,19 @@ function kifLine(state: KifState, line: string): void {
 
 // Non-diagram KIF lines: headers, moves, result.
 function kifNonDiagramLine(state: KifState, line: string): void {
+  if (state.inVariations || line.startsWith("変化")) {
+    state.inVariations = true;
+    state.variationLines.push(line);
+    return;
+  }
+  if (line.startsWith("*")) {
+    const index = state.moves.length - 1;
+    if (index >= 0) {
+      const prior = state.moveComments[index];
+      state.moveComments[index] = prior ? `${prior}\n${line.slice(1)}` : line.slice(1);
+    }
+    return;
+  }
   const hand = /^(先手|後手)の持駒：(.+)$/.exec(line);
   if (hand) {
     parseHandValue(state.pos, hand[1] === "先手" ? "sente" : "gote", hand[2] ?? "");
@@ -136,12 +171,19 @@ function kifNonDiagramLine(state: KifState, line: string): void {
     const text = (moveLine[1] ?? "") + (/\((\d\d)\)/.exec(line)?.[0] ?? "");
     const move = resolveMove(state.pos, text, state.prevTo);
     state.moves.push(move);
+    state.moveTimes.push(/\((\s*\d+:\d\d\/[^)]*)\)/.exec(line)?.[1]?.trim() ?? null);
+    state.moveComments.push(null);
     state.prevTo = move.to;
     state.pos = applyMove(state.pos, move);
     return;
   }
   if (line.includes("勝ち") || line.includes("投了") || line.includes("千日手")) {
     state.result = line;
+    return;
+  }
+  const header = /^([^：\s][^：]*)：(.*)$/.exec(line);
+  if (header && state.moves.length === 0) {
+    state.metadata[header[1] ?? ""] = header[2] ?? "";
   }
 }
 
@@ -153,6 +195,11 @@ export function parseKifGame(text: string): Game {
     moves: [],
     prevTo: null,
     rank: 0,
+    metadata: {},
+    moveTimes: [],
+    moveComments: [],
+    variationLines: [],
+    inVariations: false,
   };
   const initialHolder: { initial?: Position } = {};
   for (const raw of text.split(/\r?\n/)) {
@@ -166,7 +213,35 @@ export function parseKifGame(text: string): Game {
     kifLine(state, line);
   }
   const initial = initialHolder.initial ?? state.pos;
-  return state.result
-    ? { initial, moves: state.moves, result: state.result }
-    : { initial, moves: state.moves };
+  const game: Game = { initial, moves: state.moves };
+  if (state.result) {
+    game.result = state.result;
+  }
+  if (Object.keys(state.metadata).length > 0) {
+    game.metadata = state.metadata;
+  }
+  if (state.moveTimes.some((time) => time !== null)) {
+    game.moveTimes = state.moveTimes;
+  }
+  if (state.moveComments.some((comment) => comment !== null)) {
+    game.moveComments = state.moveComments;
+  }
+  if (state.variationLines.length > 0) {
+    game.variations = state.variationLines.join("\n");
+  }
+  return game;
+}
+
+// Decode KIF bytes: UTF-8 when valid, otherwise Shift_JIS.
+export function decodeKifBytes(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("shift_jis").decode(bytes);
+  }
+}
+
+// Parse a KIF record from raw bytes (UTF-8 or Shift_JIS).
+export function parseKifGameBytes(bytes: Uint8Array): Game {
+  return parseKifGame(decodeKifBytes(bytes));
 }

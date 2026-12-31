@@ -7,49 +7,69 @@
     },
     "check-exports": {
       "executor": "nx:run-commands",
-      "options": { "command": "knip" }
+      "options": {
+        "command": "knip"
+      }
     },
     "check-format": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "oxfmt --check \"{src,test}/**/*.ts\" \"*.config.ts\" package.json project.json nx.json knip.json oxlint.json tsconfig.json tsconfig.stryker.json .oxfmtrc.json pnpm-workspace.yaml"
+        "command": "oxfmt --check \"{src,test,bench}/**/*.ts\" \"*.config.ts\" package.json project.json nx.json knip.json oxlint.json tsconfig.json tsconfig.stryker.json .oxfmtrc.json pnpm-workspace.yaml"
       }
     },
     "format": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "oxfmt --write \"{src,test}/**/*.ts\" \"*.config.ts\" package.json project.json nx.json knip.json oxlint.json tsconfig.json tsconfig.stryker.json .oxfmtrc.json pnpm-workspace.yaml"
+        "command": "oxfmt --write \"{src,test,bench}/**/*.ts\" \"*.config.ts\" package.json project.json nx.json knip.json oxlint.json tsconfig.json tsconfig.stryker.json .oxfmtrc.json pnpm-workspace.yaml"
       }
     },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "oxlint -c oxlint.json src test vitest.config.ts vitest.stryker.config.ts stryker.config.ts"
+        "command": "oxlint -c oxlint.json src test bench vitest.config.ts vitest.stryker.config.ts stryker.config.ts"
       }
     },
     "setup": {
       "executor": "nx:run-commands",
-      "options": { "command": "pnpm install" }
+      "options": {
+        "command": "pnpm install"
+      }
     },
     "test": {
       "executor": "nx:run-commands",
-      "options": { "command": "pnpm run test" }
+      "options": {
+        "command": "pnpm run test"
+      }
     },
     "test-changed": {
       "executor": "nx:run-commands",
-      "options": { "command": "pnpm run test:changed" }
+      "options": {
+        "command": "pnpm run test:changed"
+      }
     },
     "test-coverage": {
       "executor": "nx:run-commands",
-      "options": { "command": "pnpm run test:coverage" }
+      "options": {
+        "command": "pnpm run test:coverage"
+      }
     },
     "test-mutation": {
       "executor": "nx:run-commands",
-      "options": { "command": "pnpm run mutate" }
+      "options": {
+        "command": "pnpm run mutate"
+      }
     },
     "typecheck": {
       "executor": "nx:run-commands",
-      "options": { "command": "tsc -p tsconfig.json --noEmit" }
+      "options": {
+        "command": "tsc -p tsconfig.json --noEmit"
+      }
+    },
+    "bench": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node bench/perft.ts --checkpoint bench/checkpoint.json"
+      }
     }
   }
 }

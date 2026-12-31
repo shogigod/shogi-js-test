@@ -3,3 +3,4 @@ reports/
 .nx/
 *.tsbuildinfo
 .stryker-tmp/
+bench/checkpoint.json

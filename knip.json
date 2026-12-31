@@ -3,7 +3,7 @@
   "workspaces": {
     ".": {
       "entry": ["test/**/*.test.ts"],
-      "project": ["src/**/*.ts", "test/**/*.ts", "*.config.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts", "bench/**/*.ts", "*.config.ts"],
       "stryker": {
         "config": ["stryker.config.ts"]
       }
