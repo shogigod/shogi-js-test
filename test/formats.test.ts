@@ -3,6 +3,12 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   applyMove,
+  csaTermination,
+  CSA_TERMINATION_TOKENS,
+  decodeKifBytes,
+  encodeShiftJis,
+  formatKifGameBytes,
+  parseKifGameBytes,
   formatCsaGame,
   formatKifGame,
   formatKi2Game,
@@ -129,5 +135,59 @@ describe("property-based round-trips", () => {
       }),
       { numRuns: 30 },
     );
+  });
+});
+
+describe("KIF headers, variations, Shift_JIS", () => {
+  it("# header lines are preserved and re-emitted", () => {
+    const game = parseUsiGame(SAMPLE);
+    const text = `#KIF version=2.0 encoding=UTF-8\n${formatKifGame(game)}`;
+    const parsed = parseKifGame(text);
+    expect(parsed.headerComments).toEqual(["KIF version=2.0 encoding=UTF-8"]);
+    expect(formatKifGame(parsed).startsWith("#KIF version=2.0")).toBe(true);
+    expect(usiMoves(parsed)).toEqual(usiMoves(game));
+  });
+
+  it("variation branch semantics resolve against the main line", () => {
+    const game = parseUsiGame("position startpos moves 7g7f 3c3d");
+    const text = `${formatKifGame(game)}変化：2手目\n   2 ８四歩(83)\n`;
+    const parsed = parseKifGame(text);
+    expect(parsed.variationGames).toHaveLength(1);
+    expect(parsed.variationGames?.[0]?.branchAt).toBe(2);
+    expect(parsed.variationGames?.[0]?.moves.map(formatUsiMove)).toEqual(["8c8d"]);
+    // Structured variation alone re-formats to a resolvable block.
+    const structured = { ...parsed };
+    delete structured.variations;
+    const reparsed = parseKifGame(formatKifGame(structured));
+    expect(reparsed.variationGames?.[0]?.moves.map(formatUsiMove)).toEqual(["8c8d"]);
+  });
+
+  it("Shift_JIS encoding round-trips a KIF record", () => {
+    const game = parseUsiGame(SAMPLE);
+    const bytes = formatKifGameBytes(game);
+    expect(decodeKifBytes(bytes)).toBe(formatKifGame(game));
+    expect(usiMoves(parseKifGameBytes(bytes))).toEqual(usiMoves(game));
+    expect(() => encodeShiftJis("😀")).toThrow(/Shift_JIS/);
+  });
+});
+
+describe("CSA termination tokens", () => {
+  it("every known token is preserved through a round-trip", () => {
+    const game = parseUsiGame(SAMPLE);
+    for (const token of CSA_TERMINATION_TOKENS) {
+      const parsed = parseCsaGame(formatCsaGame({ ...game, result: token }));
+      expect(parsed.result).toBe(token);
+      expect(csaTermination(token, "sente").known).toBe(true);
+    }
+  });
+
+  it("token outcomes follow CSA semantics", () => {
+    expect(csaTermination("%TORYO", "sente").winner).toBe("gote");
+    expect(csaTermination("%KACHI", "gote").winner).toBe("gote");
+    expect(csaTermination("%+ILLEGAL_ACTION", "gote").winner).toBe("gote");
+    expect(csaTermination("%-ILLEGAL_ACTION", "sente").winner).toBe("sente");
+    expect(csaTermination("%SENNICHITE", "sente").winner).toBe("draw");
+    expect(csaTermination("%CHUDAN", "sente").winner).toBeNull();
+    expect(csaTermination("%UNKNOWN", "sente").known).toBe(false);
   });
 });

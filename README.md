@@ -17,8 +17,12 @@
   (positions), and USI (moves and position commands), through a
   common `Game` value: an initial `Position` plus a move sequence.
   KIF and CSA header metadata, per-move elapsed times, and comments
-  are preserved as written; KIF variations are preserved as raw
-  text. KIF bytes are decoded as UTF-8, falling back to Shift_JIS.
+  are preserved as written; KIF `#` header lines are preserved, and
+  KIF variations are preserved as raw text plus parsed branch
+  semantics (`variationGames`). KIF bytes are decoded as UTF-8,
+  falling back to Shift_JIS, and can be encoded back to Shift_JIS.
+  All fourteen CSA V2.2 termination tokens are classified by
+  `csaTermination`.
 
 ## Usage
 
@@ -55,10 +59,10 @@ and the formal test suite in `test/`. Mutation testing is periodic:
 The following are not yet defined and must not be assumed:
 
 - Public API stability, package name, and publishing form.
-- KIF variation semantics (preserved as raw text only), `#` header
-  lines, and Shift_JIS encoding; decoding is supported.
-- CSA metadata semantics beyond preservation as written, and
-  termination tokens beyond `%TORYO` and kin.
+- Nested KIF variations (a branch inside a branch), the original
+  position of `#` lines within a record (re-emitted at the top),
+  and Shift_JIS characters outside the platform decoder's map.
+- CSA metadata semantics beyond preservation as written.
 - Impasse adjudication beyond position detection (point comparison
   and declaration procedure), the 24/31-point declaration variant,
   mutual perpetual check, and non-standard handicaps.

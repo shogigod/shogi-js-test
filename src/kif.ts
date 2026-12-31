@@ -8,10 +8,12 @@ import {
   parseKanjiCount,
   rankKanji,
 } from "./japanese.ts";
+import { parseKifVariations, positionBefore } from "./kif-variations.ts";
 import { formatMoveText, resolveMove } from "./movetext.ts";
 import { baseKind } from "./piece.ts";
 import { applyMove, emptyPosition, initialPosition } from "./position.ts";
-import type { BaseKind, Color, Game, Move, Position, Square } from "./types.ts";
+import type { BaseKind, Color, Game, Move, Position, Square, Variation } from "./types.ts";
+import { encodeShiftJis } from "./shift-jis.ts";
 import { squareIndex } from "./types.ts";
 
 // Board diagram lines for KIF.
@@ -42,6 +44,7 @@ function formatHandLine(pos: Position, color: Color): string {
 export function formatKifGame(game: Game): string {
   const metadata = Object.entries(game.metadata ?? {}).map(([key, value]) => `${key}：${value}`);
   const lines = [
+    ...(game.headerComments ?? []).map((comment) => `#${comment}`),
     ...metadata,
     `後手の持駒：${formatHandLine(game.initial, "gote")}`,
     ...formatDiagram(game.initial),
@@ -68,8 +71,29 @@ export function formatKifGame(game: Game): string {
   }
   if (game.variations) {
     lines.push(game.variations);
+  } else if (game.variationGames) {
+    for (const variation of game.variationGames) {
+      lines.push(...formatVariation(game, variation));
+    }
   }
   return `${lines.join("\n")}\n`;
+}
+
+// Format one structured variation as a KIF variation block.
+function formatVariation(game: Game, variation: Variation): string[] {
+  const lines = [`変化：${variation.branchAt}手`];
+  let pos = positionBefore(game, variation.branchAt);
+  let prevTo: Square | null = game.moves[variation.branchAt - 2]?.to ?? null;
+  variation.moves.forEach((move, i) => {
+    const number = variation.branchAt + i;
+    lines.push(`${String(number).padStart(4)} ${formatMoveText(pos, move, prevTo, true)}`);
+    prevTo = move.to;
+    pos = applyMove(pos, move);
+  });
+  if (variation.result) {
+    lines.push(variation.result);
+  }
+  return lines;
 }
 
 // Parse one diagram row into the position.
@@ -122,6 +146,7 @@ interface KifState {
   moveComments: (string | null)[];
   variationLines: string[];
   inVariations: boolean;
+  headerComments: string[];
 }
 
 // One KIF line applied to the parse state.
@@ -200,11 +225,16 @@ export function parseKifGame(text: string): Game {
     moveComments: [],
     variationLines: [],
     inVariations: false,
+    headerComments: [],
   };
   const initialHolder: { initial?: Position } = {};
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trimEnd();
-    if (line === "" || line.startsWith("#") || line.startsWith("+--") || line.startsWith("  ９")) {
+    if (line.startsWith("#")) {
+      state.headerComments.push(line.slice(1));
+      continue;
+    }
+    if (line === "" || line.startsWith("+--") || line.startsWith("  ９")) {
       continue;
     }
     if (/^\s*\d+\s/.test(line) && !initialHolder.initial) {
@@ -213,6 +243,11 @@ export function parseKifGame(text: string): Game {
     kifLine(state, line);
   }
   const initial = initialHolder.initial ?? state.pos;
+  return assembleKifGame(state, initial);
+}
+
+// Assemble the parsed game value from header state.
+function assembleKifGame(state: KifState, initial: Position): Game {
   const game: Game = { initial, moves: state.moves };
   if (state.result) {
     game.result = state.result;
@@ -228,6 +263,13 @@ export function parseKifGame(text: string): Game {
   }
   if (state.variationLines.length > 0) {
     game.variations = state.variationLines.join("\n");
+    const parsed = parseKifVariations(game, state.variationLines);
+    if (parsed.length > 0) {
+      game.variationGames = parsed;
+    }
+  }
+  if (state.headerComments.length > 0) {
+    game.headerComments = state.headerComments;
   }
   return game;
 }
@@ -244,4 +286,9 @@ export function decodeKifBytes(bytes: Uint8Array): string {
 // Parse a KIF record from raw bytes (UTF-8 or Shift_JIS).
 export function parseKifGameBytes(bytes: Uint8Array): Game {
   return parseKifGame(decodeKifBytes(bytes));
+}
+
+// Encode a game as Shift_JIS KIF bytes.
+export function formatKifGameBytes(game: Game): Uint8Array {
+  return encodeShiftJis(formatKifGame(game));
 }

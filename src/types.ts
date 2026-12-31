@@ -36,6 +36,14 @@ export type Move =
   | { kind: "move"; from: Square; to: Square; promote: boolean }
   | { kind: "drop"; piece: Exclude<BaseKind, "K">; to: Square };
 
+// One KIF variation: alternative moves replacing main-line move branchAt.
+export interface Variation {
+  // 1-based main-line move number the variation branches from.
+  branchAt: number;
+  moves: Move[];
+  result?: string;
+}
+
 // A game record: initial position plus the move sequence.
 export interface Game {
   initial: Position;
@@ -48,8 +56,12 @@ export interface Game {
   moveTimes?: (string | null)[];
   // Per-move comment text as written, parallel to moves.
   moveComments?: (string | null)[];
-  // Raw variation text as written, semantics not interpreted.
+  // Raw variation text as written, preserved verbatim.
   variations?: string;
+  // Parsed variations with branch semantics, when resolvable.
+  variationGames?: Variation[];
+  // KIF '#' header lines as written, without the leading '#'.
+  headerComments?: string[];
 }
 
 // Opposite color.
