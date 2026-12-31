@@ -21,6 +21,7 @@ import {
   parseCsaGame,
   parseKifGame,
   parseKi2Game,
+  parseKi2GameBytes,
   parseSfen,
   parseUsiGame,
   type Game,
@@ -189,5 +190,75 @@ describe("CSA termination tokens", () => {
     expect(csaTermination("%SENNICHITE", "sente").winner).toBe("draw");
     expect(csaTermination("%CHUDAN", "sente").winner).toBeNull();
     expect(csaTermination("%UNKNOWN", "sente").known).toBe(false);
+  });
+});
+
+describe("KI2 records", () => {
+  it("headers, teaiwari, upper-player-first, and result parse", () => {
+    const text = [
+      "開始日時：1914/03/10",
+      "手合割：香落ち",
+      "下手：田原鶴之助",
+      "上手：土居市太郎",
+      "*棋戦詳細：（東朝）将棋新手合",
+      "△３四歩    ▲７六歩    △４四歩",
+      "まで3手で下手の勝ち",
+      "",
+    ].join("\n");
+    const game = parseKi2Game(text);
+    expect(game.metadata?.["手合割"]).toBe("香落ち");
+    expect(game.headerComments).toEqual(["棋戦詳細：（東朝）将棋新手合"]);
+    expect(game.result).toBe("まで3手で下手の勝ち");
+    expect(usiMoves(game)).toEqual(["3c3d", "7g7f", "4c4d"]);
+    // Lance handicap removes the upper player's file-1 lance.
+    expect(formatSfen(game.initial)).toContain("lnsgkgsn1");
+    expect(usiMoves(parseKi2Game(formatKi2Game(game)))).toEqual(usiMoves(game));
+  });
+
+  it("right/left hints name the candidate's relative position", () => {
+    // The right gold (file 4) and the left gold (file 6) both reach 5八.
+    expect(usiMoves(parseKi2Game("▲５八金右"))).toEqual(["4i5h"]);
+    expect(usiMoves(parseKi2Game("▲５八金左"))).toEqual(["6i5h"]);
+    // Two dragons on rank 1: the rightmost one (file 1) moves to 1二.
+    const pos = parseSfen("l6+R+R/4gs3/p1p2k1pp/9/9/9/9/9/4K4 b - 1");
+    expect(usiMoves(parseKi2Game("▲１二龍右", pos))).toEqual(["1a1b"]);
+  });
+
+  it("drops may omit 打, and moves may glue after 成", () => {
+    const pos = parseSfen("4k4/9/9/9/9/9/9/9/4K4 b P 1");
+    expect(usiMoves(parseKi2Game("▲５五歩", pos))).toEqual(["P*5e"]);
+    const glued = parseKi2Game("▲７六歩 △３四歩 ▲２二角成△同　銀");
+    expect(usiMoves(glued)).toEqual(["7g7f", "3c3d", "8h2b+", "3a2b"]);
+  });
+
+  it("行 is the old spelling of an advancing hint", () => {
+    const pos = parseSfen(
+      "lns4+Pl/1k2g1+B2/pppp1p3/2ng3p1/1L2p4/2P2+rP2/PPSPP4/2K2S2P/LNS1G+r3 w GPbn2p 91",
+    );
+    expect(usiMoves(parseKi2Game("△４八龍行", pos))).toEqual(["4f4h"]);
+  });
+
+  it("Shift_JIS KI2 bytes parse", () => {
+    const text = "手合割：平手\n▲７六歩 △３四歩\n";
+    expect(usiMoves(parseKi2GameBytes(encodeShiftJis(text)))).toEqual(["7g7f", "3c3d"]);
+  });
+});
+
+describe("real KIF quirks", () => {
+  it("同　歩 with fullwidth space and a numbered termination line parse", () => {
+    const text = [
+      "手合割：平手",
+      "手数----指手---------消費時間--",
+      "   1 ７六歩(77)    ( 0:01/00:00:01)",
+      "   2 ３四歩(33)    ( 0:01/00:00:01)",
+      "   3 ２二角成(88)  ( 0:01/00:00:02)",
+      "   4 同　銀(31)    ( 0:01/00:00:02)",
+      "   5 投了           ( 0:01/00:00:03)",
+      "",
+    ].join("\n");
+    const game = parseKifGame(text);
+    expect(usiMoves(game)).toEqual(["7g7f", "3c3d", "8h2b+", "3a2b"]);
+    expect(game.result).toBe("投了");
+    expect(game.moveTimes).toHaveLength(4);
   });
 });

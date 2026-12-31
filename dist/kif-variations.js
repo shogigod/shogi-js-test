@@ -30,9 +30,18 @@ export function parseKifVariations(game, lines) {
         if (!current || !pos) {
             continue;
         }
-        const moveLine = /^\s*\d+\s+(\S+?)(?:\s|\(|$)/.exec(line);
-        if (moveLine) {
-            const text = (moveLine[1] ?? "") + (/\((\d\d)\)/.exec(line)?.[0] ?? "");
+        const termination = /^\s*\d+\s+(投了|詰み|中断|持将棋|千日手|反則勝ち|反則負け|入玉勝ち|不戦勝|不戦敗|引き分け|勝ち|負け)(?:\s|\(|$)/.exec(line);
+        const moveLine = termination ? null : /^\s*\d+\s+(\S+?)(?:\s|\(|$)/.exec(line);
+        if (termination) {
+            current.result = termination[1] ?? "";
+        }
+        else if (moveLine) {
+            let moveText = moveLine[1] ?? "";
+            if (moveText === "同") {
+                // A fullwidth space separates 同 from the piece name.
+                moveText += /^\s*\d+\s+同[\s　]+(\S+?)(?:\s|\(|$)/.exec(line)?.[1] ?? "";
+            }
+            const text = moveText + (/\((\d\d)\)/.exec(line)?.[0] ?? "");
             const move = resolveMove(pos, text, prevTo);
             current.moves.push(move);
             prevTo = move.to;

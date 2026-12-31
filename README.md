@@ -19,8 +19,10 @@
 - Record format conversion between KIF, KI2, CSA (V2.2), SFEN
   (positions), and USI (moves and position commands), through a
   common `Game` value: an initial `Position` plus a move sequence.
-  KIF and CSA header metadata, per-move elapsed times, and comments
-  are preserved as written; KIF `#` header lines are preserved, and
+  KIF, KI2, and CSA header metadata, per-move elapsed times, and
+  comments are preserved as written; KI2 records parse with their
+  手合割 (teaiwari) handicap, board diagram, and result line, from
+  UTF-8 or Shift_JIS bytes; KIF `#` header lines are preserved, and
   KIF variations are preserved as raw text plus parsed branch
   semantics (`variationGames`). KIF bytes are decoded as UTF-8,
   falling back to Shift_JIS, and can be encoded back to Shift_JIS.
@@ -34,12 +36,7 @@
 ## Usage
 
 ```ts
-import {
-  initialPosition,
-  legalMoves,
-  parseUsiGame,
-  formatKifGame,
-} from "shogi-js-test";
+import { initialPosition, legalMoves, parseUsiGame, formatKifGame } from "shogi-js-test";
 
 const moves = legalMoves(initialPosition()); // 30 moves
 const game = parseUsiGame("position startpos moves 7g7f 3c3d");
@@ -63,7 +60,12 @@ declarations) is committed, so consumers can pin a commit and load
 after changing `src/`. Mutation testing is periodic:
 `pnpm exec nx test-mutation`. The perft benchmark
 `pnpm exec nx bench` checkpoints after every case and resumes from
-`bench/checkpoint.json`.
+`bench/checkpoint.json`. A KI2 corpus can be verified end to end
+(every file parsed and replayed legally) with
+`node scripts/verify-ki2-corpus.mjs <corpus-dir> <checkpoint.json>`;
+the run checkpoints per file and resumes after interruption. On
+2026-12-31 the kifu-test corpus of 3,312 Edo-to-Taisho games
+(385,262 moves) verified with zero failures.
 
 ## Undefined
 

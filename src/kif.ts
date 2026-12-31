@@ -1,18 +1,11 @@
 // KIF record format: parse and format games.
 
-import {
-  HAND_KANJI_ORDER,
-  KANJI_NAMES,
-  kanjiCount,
-  kindOfKanji,
-  parseKanjiCount,
-  rankKanji,
-} from "./japanese.ts";
+import { HAND_KANJI_ORDER, KANJI_NAMES, kanjiCount, rankKanji } from "./japanese.ts";
+import { parseDiagramRow, parseHandValue } from "./diagram.ts";
 import { parseKifVariations, positionBefore } from "./kif-variations.ts";
 import { formatMoveText, resolveMove } from "./movetext.ts";
-import { baseKind } from "./piece.ts";
 import { applyMove, emptyPosition, initialPosition } from "./position.ts";
-import type { BaseKind, Color, Game, Move, Position, Square, Variation } from "./types.ts";
+import type { Color, Game, Move, Position, Square, Variation } from "./types.ts";
 import { encodeShiftJis } from "./shift-jis.ts";
 import { squareIndex } from "./types.ts";
 
@@ -96,43 +89,6 @@ function formatVariation(game: Game, variation: Variation): string[] {
   return lines;
 }
 
-// Parse one diagram row into the position.
-function parseDiagramRow(pos: Position, line: string, rank: number): void {
-  const cells = line.slice(1, line.lastIndexOf("|"));
-  const chars = [...cells];
-  for (let i = 0; i < 9; i++) {
-    const mark = chars[i * 2] ?? " ";
-    const kanji = chars[i * 2 + 1] ?? "・";
-    if (kanji === "・") {
-      continue;
-    }
-    const kind = kindOfKanji(kanji);
-    if (!kind) {
-      throw new Error(`invalid diagram cell: ${mark}${kanji}`);
-    }
-    pos.board[squareIndex({ file: 9 - i, rank })] = {
-      color: mark === "v" ? "gote" : "sente",
-      kind,
-    };
-  }
-}
-
-// Parse a hand line value into counts.
-function parseHandValue(pos: Position, color: Color, value: string): void {
-  if (value.trim() === "なし") {
-    return;
-  }
-  for (const part of value.trim().split(/[\s　]+/)) {
-    const kind = kindOfKanji(part[0] ?? "");
-    if (!kind || kind === "K") {
-      throw new Error(`invalid hand piece: ${part}`);
-    }
-    const countText = part.slice(1);
-    pos.hands[color][baseKind(kind) as Exclude<BaseKind, "K">] =
-      countText === "" ? 1 : parseKanjiCount(countText);
-  }
-}
-
 // Header state while parsing KIF.
 interface KifState {
   pos: Position;
@@ -167,6 +123,35 @@ function kifLine(state: KifState, line: string): void {
   kifNonDiagramLine(state, line);
 }
 
+// One numbered KIF move or termination line; false when neither.
+function kifMoveLine(state: KifState, line: string): boolean {
+  const termination =
+    /^\s*\d+\s+(投了|詰み|中断|持将棋|千日手|反則勝ち|反則負け|入玉勝ち|不戦勝|不戦敗|引き分け|勝ち|負け)(?:\s|\(|$)/.exec(
+      line,
+    );
+  if (termination) {
+    state.result = termination[1] ?? "";
+    return true;
+  }
+  const moveLine = /^\s*\d+\s+(\S+?)(?:\s|\(|$)/.exec(line);
+  if (moveLine && !line.includes("手数")) {
+    let moveText = moveLine[1] ?? "";
+    if (moveText === "同") {
+      // A fullwidth space separates 同 from the piece name.
+      moveText += /^\s*\d+\s+同[\s　]+(\S+?)(?:\s|\(|$)/.exec(line)?.[1] ?? "";
+    }
+    const text = moveText + (/\((\d\d)\)/.exec(line)?.[0] ?? "");
+    const move = resolveMove(state.pos, text, state.prevTo);
+    state.moves.push(move);
+    state.moveTimes.push(/\((\s*\d+:\d\d\/[^)]*)\)/.exec(line)?.[1]?.trim() ?? null);
+    state.moveComments.push(null);
+    state.prevTo = move.to;
+    state.pos = applyMove(state.pos, move);
+    return true;
+  }
+  return false;
+}
+
 // Non-diagram KIF lines: headers, moves, result.
 function kifNonDiagramLine(state: KifState, line: string): void {
   if (state.inVariations || line.startsWith("変化")) {
@@ -191,15 +176,7 @@ function kifNonDiagramLine(state: KifState, line: string): void {
     state.pos.turn = "gote";
     return;
   }
-  const moveLine = /^\s*\d+\s+(\S+?)(?:\s|\(|$)/.exec(line);
-  if (moveLine && !line.includes("手数")) {
-    const text = (moveLine[1] ?? "") + (/\((\d\d)\)/.exec(line)?.[0] ?? "");
-    const move = resolveMove(state.pos, text, state.prevTo);
-    state.moves.push(move);
-    state.moveTimes.push(/\((\s*\d+:\d\d\/[^)]*)\)/.exec(line)?.[1]?.trim() ?? null);
-    state.moveComments.push(null);
-    state.prevTo = move.to;
-    state.pos = applyMove(state.pos, move);
+  if (kifMoveLine(state, line)) {
     return;
   }
   if (line.includes("勝ち") || line.includes("投了") || line.includes("千日手")) {
