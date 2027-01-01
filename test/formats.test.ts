@@ -90,6 +90,18 @@ describe("game format conversion", () => {
     expect(usiMoves(parseKifGame(formatKifGame(game)))).toEqual(usiMoves(game));
   });
 
+  it("KIF version header is prepended on request and survives a round-trip", () => {
+    const game = parseUsiGame(SAMPLE);
+    const withHeader = formatKifGame(game, { versionHeader: true });
+    expect(withHeader.startsWith("#KIF version=2.0 encoding=UTF-8\n")).toBe(true);
+    expect(formatKifGame(game).startsWith("#KIF")).toBe(false);
+    const reparsed = parseKifGame(withHeader);
+    expect(reparsed.headerComments).toEqual(["KIF version=2.0 encoding=UTF-8"]);
+    expect(usiMoves(parseKifGame(formatKifGame(reparsed, { versionHeader: true })))).toEqual(
+      usiMoves(game),
+    );
+  });
+
   it("KI2 round-trip preserves the move sequence", () => {
     const game = parseUsiGame(SAMPLE);
     expect(usiMoves(parseKi2Game(formatKi2Game(game)))).toEqual(usiMoves(game));

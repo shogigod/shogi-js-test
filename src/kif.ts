@@ -33,10 +33,22 @@ function formatHandLine(pos: Position, color: Color): string {
   return parts.length > 0 ? parts.join("　") : "なし";
 }
 
+// Standard KIF version header naming the encoding, as the first line
+// of a KIF file produced for interchange.
+export const KIF_VERSION_HEADER = "KIF version=2.0 encoding=UTF-8";
+
+// KIF formatting options.
+export interface KifFormatOptions {
+  // Prepend the "#KIF version=2.0 encoding=UTF-8" version header.
+  versionHeader?: boolean;
+}
+
 // Format a game as a KIF record.
-export function formatKifGame(game: Game): string {
+export function formatKifGame(game: Game, options?: KifFormatOptions): string {
   const metadata = Object.entries(game.metadata ?? {}).map(([key, value]) => `${key}：${value}`);
+  const versionHeader = options?.versionHeader === true ? [`#${KIF_VERSION_HEADER}`] : [];
   const lines = [
+    ...versionHeader,
     ...(game.headerComments ?? []).map((comment) => `#${comment}`),
     ...metadata,
     `後手の持駒：${formatHandLine(game.initial, "gote")}`,
