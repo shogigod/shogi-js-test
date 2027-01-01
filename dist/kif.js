@@ -34,10 +34,15 @@ export const KIF_VERSION_HEADER = "KIF version=2.0 encoding=UTF-8";
 // Format a game as a KIF record.
 export function formatKifGame(game, options) {
     const metadata = Object.entries(game.metadata ?? {}).map(([key, value]) => `${key}：${value}`);
-    const versionHeader = options?.versionHeader === true ? [`#${KIF_VERSION_HEADER}`] : [];
+    const versionHeader = options?.versionHeader === true;
+    // The version header replaces an identical header comment, so a
+    // parsed record re-exported with the header does not duplicate it.
+    const headerComments = versionHeader
+        ? (game.headerComments ?? []).filter((comment) => comment !== KIF_VERSION_HEADER)
+        : (game.headerComments ?? []);
     const lines = [
-        ...versionHeader,
-        ...(game.headerComments ?? []).map((comment) => `#${comment}`),
+        ...(versionHeader ? [`#${KIF_VERSION_HEADER}`] : []),
+        ...headerComments.map((comment) => `#${comment}`),
         ...metadata,
         `後手の持駒：${formatHandLine(game.initial, "gote")}`,
         ...formatDiagram(game.initial),
